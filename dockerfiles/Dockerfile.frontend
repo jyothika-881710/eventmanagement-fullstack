@@ -1,0 +1,23 @@
+# Stage 1: build the React app
+FROM node:18-alpine AS build
+WORKDIR /app
+COPY online-ticket-booking/OnlineTicketBookingFrontend/package*.json ./
+RUN npm install
+COPY online-ticket-booking/OnlineTicketBookingFrontend ./
+# If your frontend uses env vars at build-time, set them here like:
+# ARG REACT_APP_API_URL
+# ENV REACT_APP_API_URL=${REACT_APP_API_URL}
+RUN npm run build
+
+# Stage 2: serve with nginx and allow runtime substitution
+FROM nginx:1.25-alpine
+COPY --from=build /app/build /usr/share/nginx/html
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY nginx/envsubst-once.sh /docker-entrypoint.d/envsubst-once.sh
+RUN chmod +x /docker-entrypoint.d/envsubst-once.sh
+
+# Expose port nginx serves
+EXPOSE 80
+
+# Use nginx entrypoint (the env substitution script runs before nginx starts)
+CMD ["nginx", "-g", "daemon off;"]

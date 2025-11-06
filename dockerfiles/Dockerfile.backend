@@ -1,0 +1,25 @@
+# Stage 1: build the Spring Boot app with Maven
+FROM maven:3.8.7-openjdk-17 AS build
+WORKDIR /app
+
+# copy only what is needed for dependency caching
+COPY online-ticket-booking/OnlineTicketBookingBackend/pom.xml .
+COPY online-ticket-booking/OnlineTicketBookingBackend/src ./src
+
+# Build app (skip tests for speed, remove -DskipTests for full test run)
+RUN mvn -B -f pom.xml clean package -DskipTests
+
+# Stage 2: Run the app
+FROM eclipse-temurin:17-jdk-focal
+WORKDIR /app
+
+# Copy jar built in previous stage (assumes Spring Boot has created an executable jar)
+COPY --from=build /app/target/*.jar app.jar
+
+# Optional: create a non-root user
+RUN useradd -m appuser
+USER appuser
+
+EXPOSE 8080
+
+ENTRYPOINT ["java","-jar","/app/app.jar"]
